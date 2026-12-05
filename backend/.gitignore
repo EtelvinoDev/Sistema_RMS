@@ -1,5 +1,6 @@
-.env
 node_modules
 storage
 servidor.pid
 parar.txt
+.env
+.env.test

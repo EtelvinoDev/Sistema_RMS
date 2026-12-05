@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { api } from "./api.js";
 import { Contexto } from "./contexto.js";
 
@@ -18,18 +18,27 @@ export function ProtocolosProvider({ children }) {
     }
   }, []);
 
-  const buscar = (id) => lista.find((p) => p.id === Number(id));
+  const salvar = useCallback(
+    async (dados, id) => {
+      const resposta = id ? await api.put(`/api/processos/${id}`, dados) : await api.post("/api/processos", dados);
+      await carregar();
+      return resposta.id;
+    },
+    [carregar]
+  );
 
-  const salvar = async (dados, id) => {
-    const r = id ? await api.put(`/api/processos/${id}`, dados) : await api.post("/api/processos", dados);
-    await carregar();
-    return r.id;
-  };
+  const remover = useCallback(
+    async (id) => {
+      await api.del(`/api/processos/${id}`);
+      await carregar();
+    },
+    [carregar]
+  );
 
-  const remover = async (id) => {
-    await api.del(`/api/processos/${id}`);
-    await carregar();
-  };
+  const valor = useMemo(
+    () => ({ lista, carregando, erro, carregar, salvar, remover, buscar: (id) => lista.find((p) => p.id === Number(id)) }),
+    [lista, carregando, erro, carregar, salvar, remover]
+  );
 
-  return <Contexto.Provider value={{ lista, carregando, erro, carregar, buscar, salvar, remover }}>{children}</Contexto.Provider>;
+  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

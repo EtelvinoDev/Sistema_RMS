@@ -27,10 +27,10 @@ Sistema de gestão de protocolos de processos, feito para um escritório de advo
 5. **Arquivos:** armazenamento local dos documentos anexados
 
 ## Estrutura do projeto
-- `frontend/`: interface
-- `backend/`: servidor e acesso ao banco
+- `frontend/`: interface (`pages`, `components`, `hooks`, `services`, `utils`)
+- `backend/`: API em camadas (`dominio`, `servicos`, `repositorios`, `infra`, `http`) e testes em `backend/tests`
 - `database/`: script de criação das tabelas (`schema.sql`)
-- `docs/`: código-fonte dos executáveis (`docs/launcher`)
+- `docs/`: código-fonte dos executáveis (`docs/launcher`) e a avaliação de engenharia de software (`ENGENHARIA_DE_SOFTWARE.md`)
 - `execução/`: scripts `compilar.ps1` e `montar-pacote.ps1` e, depois de compilados, os executáveis `Sistema RMS.exe` e `Encerrar Sistema RMS.exe`
 
 ## Como rodar (desenvolvimento)
@@ -49,13 +49,21 @@ Depois, use `execução\Sistema RMS.exe` para abrir o sistema em http://localhos
 ## Pacote para outro computador (em validação)
 `powershell -ExecutionPolicy Bypass -File execução\montar-pacote.ps1` gera um `.zip` na Área de Trabalho com Node.js e MySQL embutidos, para rodar sem instalar nada.
 
+## Testes
+- Back-end (sem banco): `cd backend && npm test` (cobertura: `npm run test:coverage`)
+- Back-end ponta a ponta (precisa de um MySQL de teste): copie `backend/.env.test.example` para `backend/.env.test`, crie o banco com `npm run db:init` e rode `npm run test:e2e`
+- Front-end: `cd frontend && npm test`
+- Qualidade: `npm run lint` em `backend/` e `frontend/`
+
+Detalhes de arquitetura, técnicas aplicadas e limitações em `docs/ENGENHARIA_DE_SOFTWARE.md`.
+
 ## Segurança
 - Credenciais ficam no `backend/.env`, que não vai para o repositório.
 - O servidor aceita conexões apenas do próprio computador.
+- Login com limite de tentativas (10 falhas em 15 minutos por origem e usuário) e cabeçalhos de segurança nas respostas.
 
 ## Próximos passos
 - Backup e restauração pela própria tela
 - Troca de senha do administrador
-- Testes automatizados
-- Dividir o back-end em rotas, serviços e repositórios
+- Integração contínua executando os testes
 - Integração com o site do ste

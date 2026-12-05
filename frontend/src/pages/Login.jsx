@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../services/api.js";
-import { useTitulo } from "../services/titulo.js";
+import { iniciarSessao } from "../services/sessao.js";
+import { useTitulo } from "../hooks/useTitulo.js";
 import "./Login.css";
 import logo from "../assets/emblema-rms.png";
 
@@ -17,7 +18,7 @@ function Login() {
         e.preventDefault();
         try {
             await api.post("/api/login", { usuario, senha });
-            sessionStorage.setItem("rms_auth", "1");
+            iniciarSessao();
             navigate("/inicio");
         } catch (x) {
             setErro(x.message);
