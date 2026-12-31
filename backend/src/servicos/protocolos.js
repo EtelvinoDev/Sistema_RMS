@@ -9,7 +9,6 @@ export const criarServicoDeProtocolos = ({ repos, transacao, relogio, armazename
     return protocolo;
   };
 
-  /** Normaliza a entrada e aplica as regras do domínio + a unicidade do número (que exige o banco). */
   const validar = async (entrada, idAtual) => {
     const protocolo = normalizarProtocolo(entrada);
     const numeroJaExiste = protocolo.numero ? await repos.processos.existeNumero(protocolo.numero, idAtual) : false;

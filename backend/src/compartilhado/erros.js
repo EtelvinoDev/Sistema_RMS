@@ -1,4 +1,3 @@
-/** Erro esperado, com status HTTP associado. Qualquer outro erro é tratado como falha interna. */
 export class ErroDeAplicacao extends Error {
   constructor(mensagem, status = 500) {
     super(mensagem);
@@ -26,6 +25,12 @@ export class ErroNaoAutorizado extends ErroDeAplicacao {
   }
 }
 
+export class ErroProibido extends ErroDeAplicacao {
+  constructor(mensagem = "Você não tem acesso a esta área.") {
+    super(mensagem, 403);
+  }
+}
+
 export class ErroNaoEncontrado extends ErroDeAplicacao {
   constructor(mensagem) {
     super(mensagem, 404);
@@ -41,5 +46,17 @@ export class ErroDeConflito extends ErroDeAplicacao {
 export class ErroDeTentativasExcedidas extends ErroDeAplicacao {
   constructor(mensagem) {
     super(mensagem, 429);
+  }
+}
+
+export class ErroDeIntegracao extends ErroDeAplicacao {
+  constructor(mensagem) {
+    super(mensagem, 502);
+  }
+}
+
+export class ErroDeConfiguracao extends ErroDeAplicacao {
+  constructor(mensagem) {
+    super(mensagem, 503);
   }
 }

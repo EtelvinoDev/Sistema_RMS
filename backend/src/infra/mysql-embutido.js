@@ -19,7 +19,24 @@ const esperarPorta = (porta, limiteMs) =>
     tentar();
   });
 
-/** Gerencia o ciclo de vida do MySQL que acompanha o pacote portátil. */
+const ARGUMENTOS_DO_MYSQL = Object.freeze([
+  "--bind-address=127.0.0.1",
+  "--mysqlx=OFF",
+  "--skip-name-resolve",
+  "--local-infile=OFF",
+  "--skip-symbolic-links",
+  "--secure-file-priv=NULL",
+  "--skip-log-bin",
+  "--performance-schema=OFF",
+  "--innodb-buffer-pool-size=64M",
+  "--innodb-log-buffer-size=8M",
+  "--key-buffer-size=8M",
+  "--max-connections=40",
+  "--table-open-cache=256",
+  "--tmp-table-size=16M",
+  "--max-heap-table-size=16M",
+]);
+
 export class MysqlEmbutido {
   #opcoes;
   #filho = null;
@@ -32,14 +49,13 @@ export class MysqlEmbutido {
     const { exe, base, dados, porta, log } = this.#opcoes;
     this.#filho = spawn(
       exe,
-      [`--basedir=${base}`, `--datadir=${dados}`, `--port=${porta}`, "--bind-address=127.0.0.1", "--mysqlx=OFF", `--log-error=${log}`],
+      [`--basedir=${base}`, `--datadir=${dados}`, `--port=${porta}`, `--log-error=${log}`, ...ARGUMENTOS_DO_MYSQL],
       { windowsHide: true, stdio: "ignore" }
     );
     this.#filho.on("error", (e) => console.error("Falha ao iniciar o MySQL:", e.message));
     await esperarPorta(porta, limiteMs);
   }
 
-  /** Pede o desligamento ordenado (via `solicitarDesligamento`) e espera o processo sair. */
   async parar(solicitarDesligamento, limiteMs = 20_000) {
     if (!this.#filho) return;
     await solicitarDesligamento();

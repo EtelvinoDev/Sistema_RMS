@@ -1,12 +1,6 @@
 import mysql from "mysql2/promise";
 import { criarRepositorios } from "../repositorios/index.js";
 
-/**
- * Fachada do banco. Expõe:
- *  - `repos`: repositórios sobre o pool (operações isoladas);
- *  - `transacao(trabalho)`: Unit of Work — recebe repositórios ligados a uma única
- *    conexão e faz commit se o trabalho terminar, rollback se lançar erro.
- */
 export const criarBanco = (configBanco) => {
   const pool = mysql.createPool({
     host: configBanco.host,

@@ -5,10 +5,8 @@ export const LIMITES = Object.freeze({ numero: 50, titulo: 255, responsavel: 100
 
 const texto = (valor) => String(valor ?? "").trim();
 
-/** Remove espaços, vazios e duplicados, preservando a ordem de entrada. */
 export const nomesLimpos = (lista) => [...new Set((Array.isArray(lista) ? lista : []).map(texto).filter(Boolean))];
 
-/** Converte a entrada bruta da API para a forma canônica usada em todo o sistema. */
 export const normalizarProtocolo = (entrada = {}) =>
   Object.freeze({
     numero: texto(entrada.numero),
@@ -21,10 +19,6 @@ export const normalizarProtocolo = (entrada = {}) =>
     responsaveis: Object.freeze(nomesLimpos(entrada.responsaveis)),
   });
 
-/**
- * Regras de validação como lista de funções puras: cada uma devolve a mensagem de
- * erro ou null. Para criar uma nova regra basta acrescentar uma função à lista.
- */
 const REGRAS = Object.freeze([
   (p, { numeroJaExiste }) => {
     if (!p.numero) return "Informe o número do protocolo.";
@@ -46,7 +40,6 @@ const REGRAS = Object.freeze([
       : null,
 ]);
 
-/** `contexto.numeroJaExiste` vem do serviço, pois depende do banco; o resto é regra pura. */
 export const validarProtocolo = (protocolo, { numeroJaExiste = false } = {}) =>
   REGRAS.map((regra) => regra(protocolo, { numeroJaExiste })).filter(Boolean);
 
@@ -63,6 +56,5 @@ const CAMPOS_AUDITADOS = Object.freeze([
 
 const comparavel = (valor) => (Array.isArray(valor) ? [...valor].sort().join(",") : String(valor ?? ""));
 
-/** Rótulos dos campos que diferem entre duas versões do protocolo (para o histórico). */
 export const camposAlterados = (antes, depois) =>
   CAMPOS_AUDITADOS.filter(([campo]) => comparavel(antes[campo]) !== comparavel(depois[campo])).map(([, rotulo]) => rotulo);

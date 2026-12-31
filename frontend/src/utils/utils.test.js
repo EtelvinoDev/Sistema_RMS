@@ -3,7 +3,7 @@ import { protocolo } from "../testes/fabricas.js";
 import { corDaEtiqueta } from "./cores.js";
 import { diasDeAtraso, formatarDiaLocal, somarDias } from "./datas.js";
 import { formatarData, formatarDataHora } from "./formatar.js";
-import { contarPorStatus, filtrarProtocolos, maisRecentes, paraEnvio, perguntaDeStatus, protocoloVazio, responsaveisDisponiveis, textoDaNotificacao, validarFormulario } from "./protocolos.js";
+import { contarPorStatus, filtrarProtocolos, maisRecentes, paraEnvio, perguntaDeStatus, protocoloVazio, responsaveisDisponiveis, validarFormulario } from "./protocolos.js";
 
 describe("datas", () => {
   it("formata o dia local com zeros à esquerda", () => {
@@ -109,11 +109,8 @@ describe("protocolos", () => {
     expect(paraEnvio({ ...protocoloVazio(), numero: " 1 ", titulo: " t " })).toMatchObject({ numero: "1", titulo: "t" });
   });
 
-  it("monta as perguntas de confirmação e o texto das notificações", () => {
+  it("monta as perguntas de confirmação de status", () => {
     expect(perguntaDeStatus("1/2026", "arquivado")).toBe("Arquivar o protocolo 1/2026?");
     expect(perguntaDeStatus("1/2026", "deferido")).toBe("Encerrar o protocolo 1/2026 como deferido?");
-    expect(textoDaNotificacao("2026-12-04", "2026-12-04")).toBe("O prazo de entrega é hoje");
-    expect(textoDaNotificacao("2026-12-03", "2026-12-04")).toBe("Em atraso há 1 dia (prazo: 03/12/2026)");
-    expect(textoDaNotificacao("2026-12-01", "2026-12-04")).toBe("Em atraso há 3 dias (prazo: 01/12/2026)");
   });
 });

@@ -1,4 +1,3 @@
-/** Fábrica de protocolos para testes: só informe o que importa para o caso. */
 export const protocolo = (extra = {}) => ({
   id: 1,
   numero: "100/2026",

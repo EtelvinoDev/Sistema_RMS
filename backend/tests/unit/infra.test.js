@@ -133,10 +133,10 @@ describe("esquema", () => {
     assert.deepEqual(dividirComandos("CREATE A;\n\n CREATE B ;  "), ["CREATE A", "CREATE B"]);
   });
 
-  it("o schema.sql real gera 8 comandos CREATE TABLE", () => {
+  it("o schema.sql real gera 26 comandos CREATE TABLE", () => {
     const { caminhos } = lerConfiguracao({});
     const comandos = dividirComandos(fs.readFileSync(caminhos.esquema, "utf8"));
-    assert.equal(comandos.length, 8);
+    assert.equal(comandos.length, 26);
     assert.ok(comandos.every((c) => c.startsWith("CREATE TABLE IF NOT EXISTS")));
   });
 });

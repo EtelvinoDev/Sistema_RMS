@@ -1,7 +1,6 @@
 import { useState } from "react";
 import Etiqueta from "./Etiqueta.jsx";
 
-/** Campo de etiquetas: clique em "+ Adicionar", digite o nome e confirme com Enter ou OK. */
 export default function CampoResponsaveis({ valor, onChange, sugestoes }) {
   const [aberto, setAberto] = useState(false);
   const [nome, setNome] = useState("");

@@ -1,9 +1,5 @@
 import { ErroDeAplicacao, ErroDeConflito, ErroDeRequisicao, ErroDeValidacao, ErroNaoEncontrado } from "../../compartilhado/erros.js";
 
-/**
- * Cadeia de tradutores: cada um converte um erro técnico (banco, upload, parser)
- * em erro de aplicação, ou devolve falso para passar ao próximo.
- */
 const TRADUTORES = Object.freeze([
   (e) => e instanceof ErroDeAplicacao && e,
   (e) => e.code === "ER_DUP_ENTRY" && new ErroDeConflito("Já existe um protocolo com este número."),
@@ -25,14 +21,25 @@ export const tratarErros = (registrar = console.error) => (erro, req, res, next)
 
 export const apiNaoEncontrada = (req, res) => res.status(404).json({ erro: "Rota não encontrada." });
 
-export const cabecalhosDeSeguranca = (req, res, next) => {
+const POLITICA_DE_CONTEUDO = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+export const cabecalhosDeSeguranca = ({ https = false } = {}) => (req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "same-origin");
+  res.setHeader("Content-Security-Policy", POLITICA_DE_CONTEUDO);
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  if (https) res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   next();
 };
 
-/** Segura as requisições da API enquanto o banco embutido ainda está iniciando. */
+export const semArmazenamentoEmCache = (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+};
+
 export const exigirBancoPronto = (bancoPronto) => async (req, res, next) => {
   try {
     await bancoPronto;

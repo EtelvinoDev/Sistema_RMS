@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useFecharAoClicarFora } from "../hooks/useFecharAoClicarFora.js";
 import { useNotificacoes } from "../hooks/useNotificacoes.js";
 import { formatarDiaLocal } from "../utils/datas.js";
-import { textoDaNotificacao } from "../utils/protocolos.js";
+import { chaveDaNotificacao, destinoDaNotificacao, detalheDaNotificacao, textoDaNotificacao } from "../utils/notificacoes.js";
 import Icone from "./Icone.jsx";
 
 export default function Notificacoes({ recolhido }) {
@@ -20,7 +20,7 @@ export default function Notificacoes({ recolhido }) {
   const abrir = (notificacao) => {
     setAberto(false);
     marcarComoLida(notificacao);
-    navigate(`/processos/${notificacao.processoId}`);
+    navigate(destinoDaNotificacao(notificacao));
   };
 
   const hoje = formatarDiaLocal();
@@ -43,10 +43,10 @@ export default function Notificacoes({ recolhido }) {
             ) : (
               <ul>
                 {itens.map((n) => (
-                  <li key={n.id}>
+                  <li key={chaveDaNotificacao(n)}>
                     <button type="button" className={n.lida ? "lida" : ""} onClick={() => abrir(n)}>
-                      <strong>{textoDaNotificacao(n.prazo, hoje)}</strong>
-                      <span>{n.numero} · {n.titulo}</span>
+                      <strong>{textoDaNotificacao(n, hoje)}</strong>
+                      <span>{detalheDaNotificacao(n)}</span>
                     </button>
                   </li>
                 ))}

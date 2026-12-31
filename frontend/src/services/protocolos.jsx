@@ -12,7 +12,12 @@ export function ProtocolosProvider({ children }) {
       setLista(await api.get("/api/processos"));
       setErro("");
     } catch (e) {
-      setErro(e.message);
+      if (e.status === 403) {
+        setLista([]);
+        setErro("");
+      } else {
+        setErro(e.message);
+      }
     } finally {
       setCarregando(false);
     }

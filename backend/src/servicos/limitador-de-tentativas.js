@@ -2,7 +2,6 @@ import { ErroDeTentativasExcedidas } from "../compartilhado/erros.js";
 
 const LIMITE_DE_CHAVES_ANTES_DE_LIMPAR = 1000;
 
-/** Bloqueia temporariamente uma chave (ex.: origem + usuário) após falhas seguidas de login. */
 export class LimitadorDeTentativas {
   #maximo;
   #janelaMs;

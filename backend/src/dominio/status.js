@@ -6,10 +6,6 @@ export const STATUS = Object.freeze({
 
 export const STATUS_VALIDOS = Object.freeze(Object.values(STATUS));
 
-/**
- * Máquina de estados do protocolo: só protocolos em aberto podem ser encerrados,
- * e cada destino corresponde a uma ação registrada no histórico.
- */
 const ENCERRAMENTOS = Object.freeze({
   [STATUS.DEFERIDO]: "Encerramento",
   [STATUS.ARQUIVADO]: "Arquivamento",

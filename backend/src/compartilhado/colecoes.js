@@ -1,4 +1,3 @@
-/** Agrupa os itens por chave: agruparPor(lista, (x) => x.a) → Map { chave => [itens] }. */
 export const agruparPor = (itens, chaveDe) => {
   const grupos = new Map();
   for (const item of itens) {

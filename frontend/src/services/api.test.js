@@ -63,4 +63,29 @@ describe("api", () => {
     await api.del("/api/b");
     expect(fetchFalso.mock.calls.map((c) => c[1])).toEqual([{ method: "GET" }, { method: "DELETE" }]);
   });
+
+  it("baixa arquivos devolvendo o conteúdo e o nome do cabeçalho", async () => {
+    const blob = new Blob(["%PDF"]);
+    fetchFalso.mockResolvedValue({ status: 200, ok: true, blob: async () => blob, headers: new Headers({ "content-disposition": 'attachment; filename="relatorio-2026.pdf"' }) });
+    await expect(api.baixar("/api/financeiro/relatorio.pdf")).resolves.toEqual({ blob, nome: "relatorio-2026.pdf" });
+  });
+
+  it("usa nome padrão quando o servidor não informa o arquivo", async () => {
+    fetchFalso.mockResolvedValue({ status: 200, ok: true, blob: async () => new Blob([]), headers: new Headers() });
+    expect((await api.baixar("/api/x")).nome).toBe("arquivo");
+  });
+
+  it("falha no download com a mensagem do servidor, de rede, ou volta ao login no 401", async () => {
+    fetchFalso.mockResolvedValue(resposta(400, { erro: "Data inicial inválida." }));
+    await expect(api.baixar("/api/x")).rejects.toThrow("Data inicial inválida.");
+    fetchFalso.mockResolvedValue({ status: 500, ok: false, json: async () => Promise.reject(new Error("x")), headers: new Headers() });
+    await expect(api.baixar("/api/x")).rejects.toThrow("Erro inesperado.");
+    fetchFalso.mockRejectedValue(new TypeError("offline"));
+    await expect(api.baixar("/api/x")).rejects.toThrow("Não foi possível conectar ao servidor.");
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    fetchFalso.mockResolvedValue(resposta(401, { erro: "Sessão expirada." }));
+    await expect(api.baixar("/api/x")).rejects.toThrow("Sessão expirada.");
+    expect(assign).toHaveBeenCalledWith("/login");
+  });
 });

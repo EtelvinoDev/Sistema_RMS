@@ -9,10 +9,6 @@ export const criarServicoDeDocumentos = ({ repos, transacao, relogio, armazename
   };
 
   return {
-    /**
-     * @param {{nomeOriginal: string, tipo: string, arquivoArmazenado: string}} arquivo
-     * O arquivo já foi gravado em disco pelo upload; se algo falhar, ele é removido (sem órfãos).
-     */
     async anexar(processoId, { nomeOriginal, tipo, arquivoArmazenado }) {
       try {
         if (!(await repos.processos.buscarPorId(processoId))) throw new ErroNaoEncontrado("Protocolo não encontrado.");

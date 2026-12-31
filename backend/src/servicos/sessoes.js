@@ -1,6 +1,5 @@
 import crypto from "node:crypto";
 
-/** Sessões em memória com expiração. Sessões vencidas são descartadas a cada nova criação. */
 export class RepositorioDeSessoes {
   #sessoes = new Map();
   #duracaoMs;
@@ -30,6 +29,10 @@ export class RepositorioDeSessoes {
 
   remover(token) {
     this.#sessoes.delete(token);
+  }
+
+  removerDoUsuario(usuario) {
+    for (const [token, sessao] of this.#sessoes) if (sessao.usuario === usuario) this.#sessoes.delete(token);
   }
 
   get quantidade() {

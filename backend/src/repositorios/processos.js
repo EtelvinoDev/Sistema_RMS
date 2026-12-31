@@ -1,4 +1,4 @@
-import { agruparPor } from "../compartilhado/colecoes.js";
+import { criarVinculoDeResponsaveis } from "./responsaveis.js";
 
 const paraProcesso = (linha, responsaveis = []) => ({
   id: linha.id,
@@ -16,39 +16,25 @@ const paraProcesso = (linha, responsaveis = []) => ({
   responsaveis,
 });
 
-/** Acesso ao agregado Processo (tabelas processos, responsaveis e processo_responsaveis). */
 export const criarRepositorioDeProcessos = (db) => {
   const consultar = async (sql, parametros) => (await db.query(sql, parametros))[0];
 
-  const responsaveisDe = async (id) =>
-    (
-      await consultar(
-        "SELECT r.nome FROM processo_responsaveis pr JOIN responsaveis r ON r.id = pr.responsavel_id WHERE pr.processo_id = ? ORDER BY r.nome",
-        [id]
-      )
-    ).map((r) => r.nome);
-
-  const substituirResponsaveis = async (processoId, nomes) => {
-    await consultar("DELETE FROM processo_responsaveis WHERE processo_id = ?", [processoId]);
-    if (!nomes.length) return;
-    await consultar("INSERT IGNORE INTO responsaveis (nome) VALUES ?", [nomes.map((nome) => [nome])]);
-    const ids = await consultar("SELECT id FROM responsaveis WHERE nome IN (?)", [nomes]);
-    await consultar("INSERT INTO processo_responsaveis (processo_id, responsavel_id) VALUES ?", [ids.map(({ id }) => [processoId, id])]);
-  };
+  const responsaveis = criarVinculoDeResponsaveis(db, { tabela: "processo_responsaveis", colunaDoDono: "processo_id" });
 
   return {
     async listar() {
       const linhas = await consultar("SELECT * FROM processos ORDER BY id");
-      const vinculos = await consultar(
-        "SELECT pr.processo_id, r.nome FROM processo_responsaveis pr JOIN responsaveis r ON r.id = pr.responsavel_id ORDER BY r.nome"
-      );
-      const nomesPorProcesso = agruparPor(vinculos, (v) => v.processo_id);
-      return linhas.map((l) => paraProcesso(l, (nomesPorProcesso.get(l.id) ?? []).map((v) => v.nome)));
+      const nomesPorProcesso = await responsaveis.nomesDeTodos();
+      return linhas.map((l) => paraProcesso(l, nomesPorProcesso.get(l.id) ?? []));
     },
 
     async buscarPorId(id) {
       const [linha] = await consultar("SELECT * FROM processos WHERE id = ?", [id]);
-      return linha ? paraProcesso(linha, await responsaveisDe(id)) : null;
+      return linha ? paraProcesso(linha, await responsaveis.nomesDe(id)) : null;
+    },
+
+    async existe(id) {
+      return (await consultar("SELECT 1 FROM processos WHERE id = ? LIMIT 1", [id])).length > 0;
     },
 
     async existeNumero(numero, ignorarId = 0) {
@@ -61,7 +47,7 @@ export const criarRepositorioDeProcessos = (db) => {
         "INSERT INTO processos (numero_protocolo, titulo, partes, descricao, status, data_movimentacao, prazo_entrega, criado_em, salvo_em, editado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [p.numero, p.titulo, p.partes || null, p.descricao || null, p.status, p.dataMovimentacao || null, p.prazo, agora, agora, usuario]
       );
-      await substituirResponsaveis(resultado.insertId, p.responsaveis);
+      await responsaveis.substituir(resultado.insertId, p.responsaveis);
       return resultado.insertId;
     },
 
@@ -70,7 +56,7 @@ export const criarRepositorioDeProcessos = (db) => {
         "UPDATE processos SET numero_protocolo = ?, titulo = ?, partes = ?, descricao = ?, status = ?, data_movimentacao = ?, prazo_entrega = ?, salvo_em = ?, editado_por = ? WHERE id = ?",
         [p.numero, p.titulo, p.partes || null, p.descricao || null, p.status, p.dataMovimentacao || null, p.prazo, agora, usuario, id]
       );
-      await substituirResponsaveis(id, p.responsaveis);
+      await responsaveis.substituir(id, p.responsaveis);
     },
 
     async atualizarStatus(id, status, usuario, agora) {
@@ -82,7 +68,6 @@ export const criarRepositorioDeProcessos = (db) => {
       await consultar("INSERT INTO acessos (processo_id, data_hora) VALUES (?, ?)", [id, agora]);
     },
 
-    /** @returns {Promise<boolean>} true se o protocolo existia. */
     async excluir(id) {
       const [resultado] = await db.query("DELETE FROM processos WHERE id = ?", [id]);
       return resultado.affectedRows > 0;

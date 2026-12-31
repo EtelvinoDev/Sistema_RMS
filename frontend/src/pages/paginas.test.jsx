@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { protocolo } from "../testes/fabricas.js";
 import { api } from "../services/api.js";
+import { AcessoContexto } from "../services/acesso.js";
 import { Contexto } from "../services/contexto.js";
 import { haSessao } from "../services/sessao.js";
 import Inicio from "./Inicio.jsx";
@@ -127,6 +128,22 @@ describe("Processo", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("88/2026 · Ação de teste");
     expect(screen.getByText("Nenhum documento anexado.")).toBeInTheDocument();
     expect(screen.getByText("Protocolo criado", { exact: false })).toBeInTheDocument();
+  });
+
+  it("oferece o atalho para o financeiro do protocolo a quem tem o segmento Financeiro", async () => {
+    vi.spyOn(api, "get").mockResolvedValue(detalhe());
+    const acesso = { login: "ana", administrador: false, segmentos: ["protocolos", "financeiro"] };
+    comContexto(<AcessoContexto.Provider value={{ acesso }}><Processo /></AcessoContexto.Provider>, { caminho: "/processos/:id", rota: "/processos/8" });
+    expect(await screen.findByRole("link", { name: "Financeiro" })).toHaveAttribute("href", "/financeiro/8");
+  });
+
+  it("esconde o atalho do financeiro de quem não tem o segmento Financeiro", async () => {
+    vi.spyOn(api, "get").mockResolvedValue(detalhe());
+    const acesso = { login: "ana", administrador: false, segmentos: ["protocolos"] };
+    comContexto(<AcessoContexto.Provider value={{ acesso }}><Processo /></AcessoContexto.Provider>, { caminho: "/processos/:id", rota: "/processos/8" });
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("link", { name: "Financeiro" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Editar" })).toBeInTheDocument();
   });
 
   it("só oferece arquivar/encerrar para protocolos em aberto", async () => {

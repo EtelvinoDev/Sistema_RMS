@@ -1,72 +1,13 @@
-/**
- * Testes de ponta a ponta (caixa-preta) da API REST.
- *
- * Sobem o servidor real (src/server.js) contra um MySQL de teste e exercitam
- * os endpoints por HTTP. Por serem independentes da estrutura interna do código,
- * servem como rede de segurança para refatorações.
- *
- * Variáveis necessárias: DB_USER, DB_PASSWORD, DB_NAME (de teste), ADMIN_USUARIO, ADMIN_SENHA.
- */
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import net from "node:net";
 import { after, before, describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import { credenciais, dia, iniciarAmbiente, numeroUnico } from "./harness.js";
 
 const PORTA = Number(process.env.E2E_PORT || 3999);
-const BASE = `http://127.0.0.1:${PORTA}`;
-const RAIZ = fileURLToPath(new URL("../../", import.meta.url));
 
-const DIA = 86_400_000;
-const dia = (deslocamento = 0) => {
-  const d = new Date(Date.now() + deslocamento * DIA);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
-let servidor;
-let contadorNumero = 0;
-const numeroUnico = () => `E2E-${Date.now()}-${++contadorNumero}`;
-
-const esperarPorta = (porta, limiteMs = 15_000) =>
-  new Promise((ok, falha) => {
-    const fim = Date.now() + limiteMs;
-    const tentar = () => {
-      const s = net.connect(porta, "127.0.0.1");
-      s.on("connect", () => (s.destroy(), ok()));
-      s.on("error", () => {
-        s.destroy();
-        Date.now() > fim ? falha(new Error("Servidor não subiu.")) : setTimeout(tentar, 150);
-      });
-    };
-    tentar();
-  });
-
-/** Cliente HTTP mínimo que mantém o cookie de sessão. */
-const criarCliente = () => {
-  let cookie = "";
-  const pedir = async (metodo, caminho, corpo) => {
-    const opcoes = { method: metodo, headers: {} };
-    if (cookie) opcoes.headers.cookie = cookie;
-    if (corpo instanceof FormData) opcoes.body = corpo;
-    else if (corpo !== undefined) {
-      opcoes.headers["content-type"] = "application/json";
-      opcoes.body = JSON.stringify(corpo);
-    }
-    const resposta = await fetch(BASE + caminho, opcoes);
-    const setCookie = resposta.headers.get("set-cookie");
-    if (setCookie) cookie = setCookie.split(";")[0];
-    const tipo = resposta.headers.get("content-type") || "";
-    const dados = tipo.includes("json") ? await resposta.json() : await resposta.text();
-    return { status: resposta.status, dados, cabecalhos: resposta.headers };
-  };
-  return {
-    cookie: () => cookie,
-    get: (c) => pedir("GET", c),
-    post: (c, b) => pedir("POST", c, b),
-    put: (c, b) => pedir("PUT", c, b),
-    del: (c) => pedir("DELETE", c),
-  };
-};
+let ambiente;
+let admin;
+let BASE;
+const criarCliente = () => ambiente.novoCliente();
 
 const protocoloValido = (extra = {}) => ({
   numero: numeroUnico(),
@@ -80,7 +21,6 @@ const protocoloValido = (extra = {}) => ({
   ...extra,
 });
 
-let admin;
 const criarProtocolo = async (extra) => {
   const r = await admin.post("/api/processos", protocoloValido(extra));
   assert.equal(r.status, 201, JSON.stringify(r.dados));
@@ -88,18 +28,12 @@ const criarProtocolo = async (extra) => {
 };
 
 before(async () => {
-  servidor = spawn(process.execPath, ["src/server.js"], {
-    cwd: RAIZ,
-    env: { ...process.env, PORT: String(PORTA) },
-    stdio: "ignore",
-  });
-  await esperarPorta(PORTA);
-  admin = criarCliente();
-  const r = await admin.post("/api/login", { usuario: process.env.ADMIN_USUARIO, senha: process.env.ADMIN_SENHA });
-  assert.equal(r.status, 200, "login do administrador de teste falhou");
+  ambiente = await iniciarAmbiente(PORTA);
+  admin = ambiente.admin;
+  BASE = ambiente.base;
 });
 
-after(() => servidor?.kill("SIGTERM"));
+after(() => ambiente?.encerrar());
 
 describe("autenticação", () => {
   it("recusa credenciais inválidas", async () => {
@@ -116,7 +50,7 @@ describe("autenticação", () => {
 
   it("emite cookie HttpOnly/SameSite=Strict no login", async () => {
     const c = criarCliente();
-    const r = await c.post("/api/login", { usuario: process.env.ADMIN_USUARIO, senha: process.env.ADMIN_SENHA });
+    const r = await c.post("/api/login", credenciais());
     const set = r.cabecalhos.get("set-cookie");
     assert.match(set, /HttpOnly/);
     assert.match(set, /SameSite=Strict/);
@@ -129,7 +63,7 @@ describe("autenticação", () => {
 
   it("encerra a sessão no logout", async () => {
     const c = criarCliente();
-    await c.post("/api/login", { usuario: process.env.ADMIN_USUARIO, senha: process.env.ADMIN_SENHA });
+    await c.post("/api/login", credenciais());
     assert.equal((await c.get("/api/processos")).status, 200);
     await c.post("/api/logout");
     assert.equal((await c.get("/api/processos")).status, 401);

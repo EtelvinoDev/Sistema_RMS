@@ -10,6 +10,7 @@ import { formatarDiaLocal, somarDias } from "../utils/datas.js";
 import Layout from "./Layout.jsx";
 import Notificacoes from "./Notificacoes.jsx";
 
+const ADMINISTRADOR = { login: "admin", papel: "administrador", administrador: true, segmentos: ["protocolos", "tarefas", "clientes", "funil", "monitoramento", "publicacoes", "financeiro", "assistente"] };
 const hoje = formatarDiaLocal();
 const itens = [
   { id: 1, processoId: 10, numero: "10/2026", titulo: "Atrasado", prazo: somarDias(hoje, -2), lida: false },
@@ -66,6 +67,28 @@ describe("Notificacoes (sino)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("mostra notificações de tarefa, marca pela rota própria e leva ao quadro", async () => {
+    const itensMistos = [
+      { id: 1, tipo: "protocolo", processoId: 10, numero: "10/2026", titulo: "Atrasado", prazo: somarDias(hoje, -2), lida: false },
+      { id: 1, tipo: "tarefa", tarefaId: 4, titulo: "Redigir recurso", prazo: somarDias(hoje, -1), lida: false },
+    ];
+    vi.spyOn(api, "get").mockResolvedValue({ naoLidas: 2, itens: itensMistos });
+    const post = vi.spyOn(api, "post").mockResolvedValue({ ok: true });
+    render(
+      <MemoryRouter initialEntries={["/inicio"]}>
+        <Routes>
+          <Route path="/inicio" element={<Notificacoes recolhido={false} />} />
+          <Route path="/tarefas" element={<p>quadro de tarefas</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /Notificações: 2/ }));
+    expect(screen.getByText("Tarefa em atraso há 1 dia", { exact: false })).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Tarefa · Redigir recurso"));
+    expect(post).toHaveBeenCalledWith("/api/notificacoes/tarefas/1/lida");
+    expect(await screen.findByText("quadro de tarefas")).toBeInTheDocument();
+  });
+
   it("mostra mensagem quando não há notificações e limita o contador a 99+", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ naoLidas: 150, itens: [] });
     renderizar(<Notificacoes recolhido={false} />);
@@ -91,11 +114,13 @@ describe("Layout", () => {
 
   it("mostra o menu, expande/recolhe e sai encerrando a sessão", async () => {
     iniciarSessao();
-    vi.spyOn(api, "get").mockResolvedValue({ naoLidas: 0, itens: [] });
+    vi.spyOn(api, "get").mockImplementation(async (caminho) => (caminho === "/api/sessao" ? ADMINISTRADOR : { naoLidas: 0, itens: [] }));
     const post = vi.spyOn(api, "post").mockResolvedValue({ ok: true });
     comProvider();
-    expect(screen.getByRole("link", { name: /Página inicial/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Página inicial/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Novo protocolo/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Tarefas/ })).toHaveAttribute("href", "/tarefas");
+    expect(screen.getByRole("link", { name: /Financeiro/ })).toHaveAttribute("href", "/financeiro");
 
     const alternar = screen.getByRole("button", { name: "Expandir menu" });
     await userEvent.click(alternar);
@@ -143,6 +168,14 @@ describe("ProtocolosProvider", () => {
     expect(put).toHaveBeenCalledWith("/api/processos/2", { numero: "edit" });
     expect(del).toHaveBeenCalledWith("/api/processos/2");
     await waitFor(() => expect(get).toHaveBeenCalledTimes(4));
+  });
+
+  it("não mostra erro quando a conta não tem o segmento Protocolos (403): a lista só fica vazia", async () => {
+    vi.spyOn(api, "get").mockRejectedValue(Object.assign(new Error("Você não tem acesso a esta área."), { status: 403 }));
+    render(<ProtocolosProvider><Consumidor /></ProtocolosProvider>);
+    await userEvent.click(screen.getByText("carregar"));
+    expect(await screen.findByText("0 itens")).toBeInTheDocument();
+    expect(screen.getByTestId("erro")).toHaveTextContent("");
   });
 
   it("expõe o erro de carregamento", async () => {

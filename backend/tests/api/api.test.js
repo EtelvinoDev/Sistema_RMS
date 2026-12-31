@@ -1,7 +1,3 @@
-/**
- * Testes da camada HTTP com serviços reais sobre banco em memória:
- * rodam sem MySQL e cobrem rotas, autenticação, tratamento de erros e cabeçalhos.
- */
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 import { after, before, describe, it } from "node:test";
@@ -100,7 +96,6 @@ describe("API: robustez das entradas", () => {
 
   it("não vaza detalhes em erros internos (500)", async () => {
     const cookie = await entrar();
-    // corpo "null" é rejeitado pelo parser; um array passa e exercita a validação sem quebrar
     const r = await requisitar("POST", "/api/processos", { cookie, corpo: [] });
     assert.equal(r.status, 400);
     assert.equal(registrosDeErro.length, 0);
@@ -156,5 +151,149 @@ describe("API: documentos", () => {
     for (const f of fs.readdirSync(pasta)) fs.rmSync(path.join(pasta, f));
     const r = await requisitar("GET", `/api/documentos/${detalhe.documentos[0].id}/arquivo`, { cookie });
     assert.equal(r.status, 404);
+  });
+});
+
+describe("API: tarefas", () => {
+  const tarefa = (extra = {}) => ({ titulo: "Redigir recurso", prazo: "2026-12-20", responsaveis: ["Ana"], ...extra });
+
+  it("exige sessão", async () => {
+    for (const [m, c] of [["GET", "/api/tarefas"], ["POST", "/api/tarefas"], ["POST", "/api/tarefas/1/mover"], ["POST", "/api/tarefas/1/comentarios"], ["DELETE", "/api/tarefas/1/comentarios/1"], ["DELETE", "/api/tarefas/1"], ["GET", "/api/responsaveis"], ["POST", "/api/notificacoes/tarefas/1/lida"]]) {
+      assert.equal((await requisitar(m, c)).status, 401, `${m} ${c}`);
+    }
+  });
+
+  it("cria, lista, edita, move e exclui", async () => {
+    const cookie = await entrar();
+    const criada = await requisitar("POST", "/api/tarefas", { cookie, corpo: tarefa() });
+    assert.equal(criada.status, 201);
+    const { id } = criada.dados;
+
+    const lista = await requisitar("GET", "/api/tarefas", { cookie });
+    assert.equal(lista.dados.find((t) => t.id === id).status, "a fazer");
+
+    assert.equal((await requisitar("PUT", `/api/tarefas/${id}`, { cookie, corpo: tarefa({ titulo: "Outro" }) })).status, 200);
+    assert.equal((await requisitar("POST", `/api/tarefas/${id}/mover`, { cookie, corpo: { status: "em andamento", posicao: 0 } })).status, 200);
+    const depois = (await requisitar("GET", "/api/tarefas", { cookie })).dados.find((t) => t.id === id);
+    assert.deepEqual([depois.titulo, depois.status], ["Outro", "em andamento"]);
+
+    assert.equal((await requisitar("DELETE", `/api/tarefas/${id}`, { cookie })).status, 200);
+    assert.equal((await requisitar("DELETE", `/api/tarefas/${id}`, { cookie })).status, 404);
+  });
+
+  it("guarda etapas e comentários e permite comentar e apagar pela API", async () => {
+    const cookie = await entrar();
+    const criada = await requisitar("POST", "/api/tarefas", { cookie, corpo: tarefa({ etapas: [{ texto: "Reunir provas" }], comentarios: ["Primeira nota"] }) });
+    assert.equal(criada.status, 201);
+    const { id } = criada.dados;
+
+    const comentario = await requisitar("POST", `/api/tarefas/${id}/comentarios`, { cookie, corpo: { texto: "Segunda nota" } });
+    assert.equal(comentario.status, 201);
+    assert.equal(comentario.dados.texto, "Segunda nota");
+
+    const tarefaListada = (await requisitar("GET", "/api/tarefas", { cookie })).dados.find((t) => t.id === id);
+    assert.deepEqual(tarefaListada.etapas.map((e) => e.texto), ["Reunir provas"]);
+    assert.deepEqual(tarefaListada.comentarios.map((c) => c.texto), ["Primeira nota", "Segunda nota"]);
+
+    assert.equal((await requisitar("POST", `/api/tarefas/${id}/comentarios`, { cookie, corpo: { texto: " " } })).status, 400);
+    assert.equal((await requisitar("DELETE", `/api/tarefas/${id}/comentarios/${comentario.dados.id}`, { cookie })).status, 200);
+    assert.equal((await requisitar("DELETE", `/api/tarefas/${id}/comentarios/${comentario.dados.id}`, { cookie })).status, 404);
+    assert.equal((await requisitar("DELETE", `/api/tarefas/${id}/comentarios/abc`, { cookie })).status, 400);
+  });
+
+  it("devolve a lista de erros ao criar tarefa inválida", async () => {
+    const cookie = await entrar();
+    const r = await requisitar("POST", "/api/tarefas", { cookie, corpo: {} });
+    assert.equal(r.status, 400);
+    assert.equal(r.dados.erros.length, 2);
+  });
+
+  it("rejeita movimentação inválida e identificador inválido", async () => {
+    const cookie = await entrar();
+    const { id } = (await requisitar("POST", "/api/tarefas", { cookie, corpo: tarefa() })).dados;
+    assert.equal((await requisitar("POST", `/api/tarefas/${id}/mover`, { cookie, corpo: { status: "feito" } })).status, 400);
+    assert.equal((await requisitar("POST", `/api/tarefas/${id}/mover`, { cookie })).status, 400);
+    assert.equal((await requisitar("POST", "/api/tarefas/abc/mover", { cookie, corpo: { status: "a fazer" } })).status, 400);
+  });
+
+  it("lista os funcionários (etiquetas) conhecidos", async () => {
+    const cookie = await entrar();
+    await requisitar("POST", "/api/tarefas", { cookie, corpo: tarefa({ responsaveis: ["Zuleica"] }) });
+    assert.ok((await requisitar("GET", "/api/responsaveis", { cookie })).dados.includes("Zuleica"));
+  });
+
+  it("notifica tarefa vencida e permite marcar como lida pela rota própria", async () => {
+    const cookie = await entrar();
+    const { id } = (await requisitar("POST", "/api/tarefas", { cookie, corpo: tarefa({ titulo: "Vencida", prazo: "2020-01-01" }) })).dados;
+    const antes = (await requisitar("GET", "/api/notificacoes", { cookie })).dados;
+    const item = antes.itens.find((i) => i.tipo === "tarefa" && i.tarefaId === id);
+    assert.equal(item.titulo, "Vencida");
+    assert.equal((await requisitar("POST", `/api/notificacoes/tarefas/${item.id}/lida`, { cookie })).status, 200);
+    const depois = (await requisitar("GET", "/api/notificacoes", { cookie })).dados;
+    assert.equal(depois.itens.find((i) => i.tipo === "tarefa" && i.tarefaId === id).lida, true);
+  });
+});
+
+describe("API: financeiro", () => {
+  const despesa = (extra = {}) => ({ descricao: "Perícia técnica", categoria: "Perícia", valor: 1500.5, data: "2026-12-02", ...extra });
+  const novoProtocolo = async (cookie, numero) => (await requisitar("POST", "/api/processos", { cookie, corpo: { numero, titulo: "Ação", status: "em aberto", prazo: "2026-12-31", responsaveis: [] } })).dados.id;
+
+  it("exige sessão em todas as rotas financeiras", async () => {
+    for (const [m, c] of [["GET", "/api/financeiro/resumo"], ["GET", "/api/financeiro/categorias"], ["GET", "/api/financeiro/relatorio.pdf"], ["GET", "/api/processos/1/financeiro"], ["PUT", "/api/processos/1/financeiro"], ["POST", "/api/processos/1/despesas"], ["PUT", "/api/despesas/1"], ["DELETE", "/api/despesas/1"]]) {
+      assert.equal((await requisitar(m, c)).status, 401, `${m} ${c}`);
+    }
+  });
+
+  it("lista as categorias de despesa", async () => {
+    const r = await requisitar("GET", "/api/financeiro/categorias", { cookie: await entrar() });
+    assert.ok(r.dados.includes("Custas judiciais") && r.dados.includes("Perícia"));
+  });
+
+  it("define o valor contratado, lança despesas e consulta o detalhe e o resumo", async () => {
+    const cookie = await entrar();
+    const id = await novoProtocolo(cookie, "FIN-1");
+    assert.equal((await requisitar("PUT", `/api/processos/${id}/financeiro`, { cookie, corpo: { valorContratado: 10000 } })).status, 200);
+    const criada = await requisitar("POST", `/api/processos/${id}/despesas`, { cookie, corpo: despesa() });
+    assert.equal(criada.status, 201);
+    const detalhe = (await requisitar("GET", `/api/processos/${id}/financeiro`, { cookie })).dados;
+    assert.deepEqual([detalhe.valorContratado, detalhe.resumo.despesas, detalhe.resumo.saldo], [10000, 1500.5, 8499.5]);
+    const resumo = (await requisitar("GET", "/api/financeiro/resumo?de=2026-12-01&ate=2026-12-31", { cookie })).dados;
+    assert.equal(resumo.porProcesso.find((p) => p.processoId === id).despesas, 1500.5);
+    assert.deepEqual(resumo.periodo, { de: "2026-12-01", ate: "2026-12-31" });
+  });
+
+  it("edita e exclui despesa", async () => {
+    const cookie = await entrar();
+    const id = await novoProtocolo(cookie, "FIN-2");
+    const { dados } = await requisitar("POST", `/api/processos/${id}/despesas`, { cookie, corpo: despesa() });
+    assert.equal((await requisitar("PUT", `/api/despesas/${dados.id}`, { cookie, corpo: despesa({ situacao: "paga" }) })).status, 200);
+    assert.equal((await requisitar("GET", `/api/processos/${id}/financeiro`, { cookie })).dados.despesas[0].situacao, "paga");
+    assert.equal((await requisitar("DELETE", `/api/despesas/${dados.id}`, { cookie })).status, 200);
+    assert.equal((await requisitar("DELETE", `/api/despesas/${dados.id}`, { cookie })).status, 404);
+  });
+
+  it("valida entradas: despesa inválida, valor contratado inválido, período inválido e ids", async () => {
+    const cookie = await entrar();
+    const id = await novoProtocolo(cookie, "FIN-3");
+    const ruim = await requisitar("POST", `/api/processos/${id}/despesas`, { cookie, corpo: {} });
+    assert.equal(ruim.status, 400);
+    assert.equal(ruim.dados.erros.length, 4);
+    assert.equal((await requisitar("PUT", `/api/processos/${id}/financeiro`, { cookie, corpo: { valorContratado: -5 } })).status, 400);
+    assert.equal((await requisitar("PUT", `/api/processos/${id}/financeiro`, { cookie })).status, 400);
+    assert.equal((await requisitar("GET", "/api/financeiro/resumo?de=2026-12-31&ate=2026-12-01", { cookie })).status, 400);
+    assert.equal((await requisitar("GET", "/api/financeiro/relatorio.pdf?de=abc", { cookie })).status, 400);
+    assert.equal((await requisitar("GET", "/api/processos/abc/financeiro", { cookie })).status, 400);
+    assert.equal((await requisitar("GET", "/api/processos/99999/financeiro", { cookie })).status, 404);
+    assert.equal((await requisitar("POST", "/api/processos/99999/despesas", { cookie, corpo: despesa() })).status, 404);
+  });
+
+  it("baixa o relatório em PDF como anexo", async () => {
+    const cookie = await entrar();
+    const resposta = await fetch(`${base}/api/financeiro/relatorio.pdf?de=2026-12-01`, { headers: { cookie } });
+    assert.equal(resposta.status, 200);
+    assert.equal(resposta.headers.get("content-type"), "application/pdf");
+    assert.match(resposta.headers.get("content-disposition"), /^attachment; filename="relatorio-financeiro-\d{4}-\d{2}-\d{2}\.pdf"$/);
+    const corpo = Buffer.from(await resposta.arrayBuffer());
+    assert.equal(corpo.subarray(0, 5).toString(), "%PDF-");
   });
 });

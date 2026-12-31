@@ -60,7 +60,7 @@ td a { color: var(--azul2); font-weight: bold; }
 .menu .alternar:hover { color: #fff; }
 .menu.recolhido { width: 72px; padding-left: 12px; padding-right: 12px; }
 .menu.recolhido img { width: 44px; margin: 0 auto; }
-.menu.recolhido span { display: none; }
+.menu.recolhido a span, .menu.recolhido .sair span { display: none; }
 .menu.recolhido a, .menu.recolhido .sair { justify-content: center; padding: 10px 0; }
 .menu.recolhido .alternar { align-self: center; }
 @media (max-width: 800px) { .menu, .menu.recolhido { width: 100%; } }
@@ -85,3 +85,21 @@ td a { color: var(--azul2); font-weight: bold; }
 .btn.ok { background: #1d6b3a; }
 .btn.ok:hover { background: #247f46; }
 .acoes { flex-wrap: wrap; }
+
+.protocolo-colunas { display: grid; grid-template-columns: minmax(0, 900px) minmax(280px, 1fr); gap: 20px; align-items: stretch; }
+.painel-financeiro-inicial { background: #fff; border: 1px solid var(--borda); border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 10px; align-content: start; }
+.painel-financeiro-inicial .btn { align-self: flex-start; }
+.painel-financeiro-inicial h2 { margin: 0; font-size: 1.05rem; }
+.painel-financeiro-inicial h3 { margin: 6px 0 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--azul2); }
+.painel-financeiro-inicial label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: bold; color: var(--azul); }
+.despesa-inicial { border: 1px solid var(--borda); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.despesa-inicial legend { font-size: .75rem; font-weight: bold; color: var(--azul2); padding: 0 4px; }
+.despesa-inicial .duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 1100px) { .protocolo-colunas { grid-template-columns: 1fr; } }
+
+.resumo-financeiro-do-processo { background: #fff; border: 1px solid var(--borda); border-radius: 8px; padding: 14px 18px; margin: 16px 0; display: flex; flex-direction: column; gap: 8px; width: 100%; box-sizing: border-box; }
+.resumo-financeiro-do-processo h2 { margin: 0; font-size: 1rem; }
+.resumo-financeiro-do-processo dl { display: flex; gap: 48px; margin: 0; flex-wrap: wrap; }
+.resumo-financeiro-do-processo dt { font-size: .72rem; text-transform: uppercase; color: #55627a; font-weight: bold; }
+.resumo-financeiro-do-processo dd { margin: 0; font-size: 1.1rem; font-weight: bold; }
+.resumo-financeiro-do-processo .btn { align-self: flex-start; }

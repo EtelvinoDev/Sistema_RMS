@@ -1,5 +1,4 @@
-import { diasDeAtraso, somarDias } from "./datas.js";
-import { formatarData } from "./formatar.js";
+import { somarDias } from "./datas.js";
 
 export const STATUS = Object.freeze(["em aberto", "deferido", "arquivado"]);
 
@@ -16,14 +15,12 @@ export const responsaveisDisponiveis = (lista) => [...new Set(lista.flatMap((p) 
 
 export const contarPorStatus = (lista) => Object.fromEntries(STATUS.map((status) => [status, lista.filter((p) => p.status === status).length]));
 
-/** Protocolos acessados mais recentemente (não altera a lista original). */
 export const maisRecentes = (lista, limite = 5) =>
   lista
     .filter((p) => p.ultimoAcesso)
     .sort((a, b) => b.ultimoAcesso.localeCompare(a.ultimoAcesso))
     .slice(0, limite);
 
-/** Cada filtro preenchido vira um predicado; o protocolo precisa satisfazer todos (composição). */
 const criteriosDe = ({ busca, status, responsavel, prazo }, hoje) => {
   const termo = busca?.trim().toLowerCase();
   return [
@@ -40,7 +37,6 @@ export const filtrarProtocolos = (lista, filtros, hoje) => {
   return lista.filter((p) => criterios.every((criterio) => criterio(p)));
 };
 
-/** Validação imediata do formulário (o servidor repete as mesmas regras). */
 export const validarFormulario = (campos, lista, idAtual) => {
   const numero = campos.numero.trim();
   const erros = [];
@@ -64,9 +60,3 @@ export const paraEnvio = (campos) => ({
 
 export const perguntaDeStatus = (numero, destino) =>
   destino === "arquivado" ? `Arquivar o protocolo ${numero}?` : `Encerrar o protocolo ${numero} como deferido?`;
-
-export const textoDaNotificacao = (prazo, hoje) => {
-  const dias = diasDeAtraso(prazo, hoje);
-  if (dias <= 0) return "O prazo de entrega é hoje";
-  return `Em atraso há ${dias} ${dias === 1 ? "dia" : "dias"} (prazo: ${formatarData(prazo)})`;
-};

@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 
-/** Fecha um painel ao clicar fora dele (e dos elementos `ignorar`) ou ao apertar Esc. */
 export function useFecharAoClicarFora({ ativo, painel, ignorar, aoFechar }) {
   useEffect(() => {
     if (!ativo) return undefined;
