@@ -1,0 +1,51 @@
+.filtro-periodo { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 18px; }
+.filtro-periodo label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: bold; color: var(--azul); }
+.filtro-periodo .atalhos { display: flex; gap: 8px; flex-wrap: wrap; }
+.filtro-periodo .erros { flex-basis: 100%; margin: 0; }
+.atualizando { opacity: .55; transition: opacity .15s; }
+.indicadores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+.indicador { background: #fff; border: 1px solid var(--borda); border-left: 4px solid var(--dourado); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.indicador span { font-size: .8rem; color: #6b7686; }
+.indicador strong { font-size: 1.3rem; color: var(--azul); }
+.indicador strong.positivo, td.positivo { color: #1d6b3a; }
+.indicador strong.negativo, td.negativo { color: #b32222; }
+.graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.grafico { background: #fff; border: 1px solid var(--borda); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.principal .grafico h3 { margin: 0; font-size: .95rem; color: var(--azul); }
+.grafico svg { width: 170px; height: 170px; align-self: center; }
+.grafico-centro { font-size: 13px; font-weight: bold; fill: var(--azul); }
+.legenda { list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: .82rem; }
+.legenda li { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; }
+.amostra { width: 10px; height: 10px; border-radius: 2px; }
+.legenda-valor b { color: var(--azul); }
+.aviso-negativo { color: #b32222; font-weight: bold; font-size: .82rem; }
+.barras { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.barras-texto { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; flex-wrap: wrap; }
+.barras-texto a { font-weight: bold; color: var(--azul); }
+.barras-texto span { color: #6b7686; }
+.barra-trilho { height: 8px; background: #E4E7EC; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+.barra-preenchimento { height: 100%; background: var(--azul2); border-radius: 4px; }
+.barra-preenchimento.acima { background: #b32222; }
+.tabela-financeira small { display: flex; gap: 8px; align-items: center; color: #6b7686; margin-top: 2px; }
+.tabela-financeira th button { background: none; border: 0; font: inherit; font-weight: bold; color: inherit; cursor: pointer; padding: 0; }
+.tabela-financeira tfoot th, .tabela-financeira tfoot td { background: #E4E7EC; font-weight: bold; color: var(--azul); }
+.tabela-financeira tfoot td.positivo { color: #1d6b3a; }
+.tabela-financeira tfoot td.negativo { color: #b32222; }
+th.num, td.num { text-align: right; white-space: nowrap; }
+.valor-contratado { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 14px 0 18px; }
+.acoes .link { background: none; border: 0; color: var(--azul2); cursor: pointer; font: inherit; text-decoration: underline; padding: 0; }
+.valor-contratado label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: bold; color: var(--azul); }
+.erros-inline { color: #b32222; font-size: .82rem; }
+.btn-voltar { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 16px 8px 12px; font-size: .9rem; font-weight: bold; border-radius: 999px; transition: background .15s, color .15s, border-color .15s; }
+.btn.sec.btn-voltar:hover, .btn.sec.btn-voltar:focus-visible { background: var(--azul); color: #fff; border-color: var(--azul); }
+.btn-voltar svg { transition: transform .15s; }
+.btn-voltar:hover svg, .btn-voltar:focus-visible svg { transform: translateX(-3px); }
+.situacao { border: 0; border-radius: 12px; padding: 3px 12px; font: inherit; font-size: .8rem; cursor: pointer; color: #fff; }
+.situacao.paga { background: #1d6b3a; }
+.situacao.pendente { background: #b27b00; }
+@media (max-width: 1000px) { .indicadores { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 800px) { .graficos { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .indicadores { grid-template-columns: 1fr; } }
+
+.linha-de-voltar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.linha-de-voltar .btn-voltar { margin-bottom: 0; }

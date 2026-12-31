@@ -1,0 +1,213 @@
+{
+  "name": "CRM RMS - Monitoramento de processos (DataJud + IA)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "a1",
+      "name": "A cada 2 horas",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3001/api/integracoes/datajud/verificar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "a2",
+      "name": "Verificar processos no DataJud",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "CRM RMS - Token de integracao"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:3001/api/integracoes/movimentacoes/sem-resumo?limite=20",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "a3",
+      "name": "Buscar movimentacoes sem resumo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "CRM RMS - Token de integracao"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ 'Voce e um assistente juridico. Resuma a movimentacao processual abaixo em ate 3 frases, em portugues simples, dizendo o que aconteceu e se o advogado precisa agir (por exemplo, prazo ou audiencia). Nao invente informacoes que nao estejam no texto.\\nClassifique em UMA palavra: despacho, decisao, sentenca, intimacao, audiencia, peticao, juntada ou outros.\\nResponda SOMENTE com JSON valido, sem comentarios, neste formato: {\"resumo\": \"...\", \"classificacao\": \"...\"}\\n\\n' + 'Movimentacao: ' + $json.nome + '\\nComplementos: ' + ($json.complementos || '-') + '\\nData: ' + $json.dataHora }}"
+      },
+      "id": "a4",
+      "name": "IA resume e classifica",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {}
+      },
+      "id": "a5",
+      "name": "Modelo Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        720,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Le a resposta da IA (JSON) e monta o corpo que o CRM espera. Se a IA nao devolver JSON valido, grava o texto bruto.\nconst origem = $('Buscar movimentacoes sem resumo').item.json;\nconst bruto = String($json.text ?? '').replace(/```json|```/g, '').trim();\nlet resumo = bruto;\nlet classificacao = 'outros';\ntry {\n  const dados = JSON.parse(bruto);\n  resumo = String(dados.resumo ?? bruto);\n  classificacao = String(dados.classificacao ?? 'outros');\n} catch (erro) {\n  // mantem o texto bruto\n}\nreturn { json: { id: origem.id, resumo: resumo.slice(0, 2000), classificacao } };"
+      },
+      "id": "a6",
+      "name": "Montar resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ 'http://127.0.0.1:3001/api/integracoes/movimentacoes/' + $json.id + '/resumo' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ resumo: $json.resumo, classificacao: $json.classificacao }) }}",
+        "options": {}
+      },
+      "id": "a7",
+      "name": "Gravar resumo no CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "CRM RMS - Token de integracao"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "A cada 2 horas": {
+      "main": [
+        [
+          {
+            "node": "Verificar processos no DataJud",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar processos no DataJud": {
+      "main": [
+        [
+          {
+            "node": "Buscar movimentacoes sem resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar movimentacoes sem resumo": {
+      "main": [
+        [
+          {
+            "node": "IA resume e classifica",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "IA resume e classifica",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA resume e classifica": {
+      "main": [
+        [
+          {
+            "node": "Montar resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar resumo": {
+      "main": [
+        [
+          {
+            "node": "Gravar resumo no CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}
